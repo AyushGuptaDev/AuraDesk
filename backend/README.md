@@ -1,98 +1,122 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# AuraDesk backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+NestJS runs locally and connects to Docker PostgreSQL 17 through Drizzle ORM
+and a shared node-postgres connection pool. Node.js 20.14.0, npm 10.7.0 and
+Docker Desktop with Linux containers are required.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Start locally
 
-## Description
+Run from `backend/` in PowerShell:
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
+```powershell
+npm ci
+# First setup only; preserve .env if it already exists.
+Copy-Item .env.example .env
 ```
 
-## Compile and run the project
+Edit `.env`: choose a local password, replace `JWT_SECRET` with a private random
+value of at least 32 bytes, then set the matching `POSTGRES_PASSWORD` and
+`DATABASE_URL`. Keep database name, user and host port synchronized too.
+URL-encode special characters in the URL's username/password. `.env` is ignored
+by Git; `.env.example` contains example values only. Shell environment values
+override the file.
 
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```powershell
+npm run db:up
+npm run db:migrate
+npm run start:dev
 ```
 
-## Run tests
+The current machine's generated `.env` uses `127.0.0.1:15432` for PostgreSQL
+because Docker could not bind host port 5432. The example uses 5432; change
+`POSTGRES_PORT` and the port in `DATABASE_URL` together if needed. The container
+always listens on port 5432 internally.
 
-```bash
-# unit tests
-$ npm run test
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | API port, default 3000; integer 1 through 65535 |
+| `JWT_SECRET` | Random secret used to sign access tokens; at least 32 bytes |
+| `DATABASE_URL` | Required PostgreSQL URL used by NestJS and Drizzle CLI |
+| `POSTGRES_USER` | Local container database user |
+| `POSTGRES_PASSWORD` | Local container database password |
+| `POSTGRES_DB` | Local container database name |
+| `POSTGRES_PORT` | PostgreSQL host port, default 5432 |
 
-# e2e tests
-$ npm run test:e2e
+API configuration loads `.env` relative to the backend source/build location,
+so running `npm run start:dev --prefix backend` from the repository root also
+works. For an existing external PostgreSQL database, set `DATABASE_URL` and
+skip `db:up`; the `POSTGRES_*` variables are only for the local Compose service.
 
-# test coverage
-$ npm run test:cov
+## Health and database access
+
+```powershell
+Invoke-RestMethod http://localhost:3000/health
+Invoke-RestMethod http://localhost:3000/health/ready
 ```
 
-## Deployment
+- `/` retains the scaffold's `Hello World!` response.
+- `/health` returns HTTP 200 and `{ "status": "ok" }` independently of PostgreSQL.
+- `/health/ready` executes `SELECT 1` through Drizzle. Success returns HTTP 200
+  and `{ "status": "ok", "database": "up" }`; failures return HTTP 503 and
+  `{ "status": "error", "database": "down" }` without driver details.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Inject `DatabaseService` from `DatabaseModule` in future feature modules and
+use `database.db` for Drizzle queries. The service owns one bounded pool,
+connection/query timeouts and shutdown cleanup. The API can start during a
+database outage; readiness reports the outage and recovers after reconnecting.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Schema and migrations
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+Define tables in `src/database/schemas/` and export them from `src/database/schema.ts`, then run:
+
+```powershell
+npm run db:generate
+# Review generated SQL in drizzle/ and commit it with schema changes.
+npm run db:migrate
+# Optional local database browser:
+npm run db:studio
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+The initial domain migration creates users, services, and appointments.
+Migrations are explicit and do not run automatically on API startup. Avoid
+schema push for tracked application changes.
 
-## Resources
+## Authentication
 
-Check out a few resources that may come in handy when working with NestJS:
+`POST /auth/register` creates a customer account and returns a 15-minute JWT.
+`POST /auth/login` returns a token for valid credentials. Send it as a bearer
+token to `GET /auth/me`. Passwords are stored as bcrypt hashes. The `JWT_SECRET`
+must be a private random value; the example value is only a placeholder.
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Stop and troubleshoot
 
-## Support
+Stop the local API with Ctrl+C; Nest closes its connection pool.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```powershell
+npm run db:logs
+npm run db:down
+```
 
-## Stay in touch
+The named volume retains database data when Compose stops or recreates the
+container. Removing volumes deletes database data. Changing `POSTGRES_*` in
+`.env` does not change credentials in an already initialized volume: update
+the existing database deliberately or restore matching configuration.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+If Docker is unavailable, start Docker Desktop with Linux containers. If a
+host port cannot be bound, choose an available `POSTGRES_PORT` and update
+`DATABASE_URL` to match, then rerun `db:up`. For HTTP 503, check Docker health,
+the host port, credentials and the database name. Never paste real connection
+URLs into logs or issue reports.
 
-## License
+## Verification
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```powershell
+npm test -- --runInBand
+npm run test:e2e -- --runInBand
+npm run lint
+npm run build
+```
+
+Unit and HTTP tests do not require PostgreSQL; HTTP tests replace only the
+database boundary and use test-only configuration. Verify the actual database
+connection using `/health/ready` after `db:up` and `db:migrate`.
