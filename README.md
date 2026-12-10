@@ -2,6 +2,10 @@
 
 AuraDesk is a learning and portfolio project for a voice-first salon and wellness appointment concierge. This repository begins with two independent TypeScript applications and will grow incrementally from the approved design documents in `docs/`.
 
+Read [Application architecture and project handoff](docs/ARCHITECTURE.md) for
+the current product direction, proposed folder structure, API and database
+design, agent flow, implemented foundation, and unresolved decisions.
+
 ## Repository structure
 
 - `backend/` — NestJS API
@@ -14,6 +18,7 @@ The frontend and backend are separate npm projects. Each has its own `package.js
 
 - Node.js 20.14.0
 - npm 10.7.0 or another npm version compatible with Node.js 20.14.0
+- Docker Desktop running with Linux containers (for PostgreSQL)
 
 The scaffold pins Nest CLI 11.0.24 and Create Vite 6.5.0 because current generator releases require a newer Node.js version.
 
@@ -21,11 +26,25 @@ The scaffold pins Nest CLI 11.0.24 and Create Vite 6.5.0 because current generat
 
 ```powershell
 cd backend
-npm install
+npm ci
+# First setup only, if .env does not already exist:
+Copy-Item .env.example .env
+# Choose a local password and update POSTGRES_PASSWORD and DATABASE_URL in .env.
+npm run db:up
+npm run db:migrate
 npm run start:dev
 ```
 
-The generated API is available at `http://localhost:3000`.
+The API is available at `http://localhost:3000`. PostgreSQL runs in Docker;
+the local backend reads `backend/.env` and connects using Drizzle ORM.
+Do not overwrite an existing `.env`. The setup on this machine uses PostgreSQL
+host port `15432`; the example defaults to `5432`. See
+[backend setup](backend/README.md) for configuration, health checks and migrations.
+
+```powershell
+Invoke-RestMethod http://localhost:3000/health
+Invoke-RestMethod http://localhost:3000/health/ready
+```
 
 ## Frontend
 
