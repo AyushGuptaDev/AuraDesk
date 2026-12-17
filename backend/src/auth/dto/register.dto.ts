@@ -12,8 +12,12 @@ export class RegisterDto {
   email!: string;
 
   @IsString()
-  @MinLength(12)
-  @MaxLength(128)
+  @MinLength(8)
+  @MaxLength(15)
+  @Matches(/^[\x21-\x7E]+$/, {
+    message:
+      'password must use only ASCII letters, numbers, or special characters',
+  })
   password!: string;
 
   @IsString()

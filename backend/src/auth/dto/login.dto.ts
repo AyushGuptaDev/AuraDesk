@@ -1,4 +1,10 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class LoginDto {
   @IsEmail()
@@ -7,6 +13,10 @@ export class LoginDto {
 
   @IsString()
   @MinLength(1)
-  @MaxLength(128)
+  @MaxLength(15)
+  @Matches(/^[\x21-\x7E]+$/, {
+    message:
+      'password must use only ASCII letters, numbers, or special characters',
+  })
   password!: string;
 }

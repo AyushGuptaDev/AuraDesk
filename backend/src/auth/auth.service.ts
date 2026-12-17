@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -14,7 +13,6 @@ import type { RegisterDto } from './dto/register.dto';
 import type { JwtPayload } from './auth.types';
 
 const BCRYPT_ROUNDS = 12;
-const BCRYPT_MAX_PASSWORD_BYTES = 72;
 const ACCESS_TOKEN_SECONDS = 15 * 60;
 
 type PublicUser = Pick<
@@ -30,10 +28,6 @@ export class AuthService {
   ) {}
 
   async register(input: RegisterDto) {
-    if (Buffer.byteLength(input.password, 'utf8') > BCRYPT_MAX_PASSWORD_BYTES) {
-      throw new BadRequestException('Password must be at most 72 UTF-8 bytes');
-    }
-
     const email = this.normalizeEmail(input.email);
     const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
     let user: PublicUser;
@@ -65,10 +59,6 @@ export class AuthService {
   }
 
   async login(input: LoginDto) {
-    if (Buffer.byteLength(input.password, 'utf8') > BCRYPT_MAX_PASSWORD_BYTES) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
     const email = this.normalizeEmail(input.email);
     const [user] = await this.database.db
       .select()
@@ -113,7 +103,7 @@ export class AuthService {
   }
 
   private normalizeEmail(email: string): string {
-    return email.trim().normalize('NFKC').toLowerCase();
+    return email.trim().toLowerCase();
   }
 
   private isUniqueViolation(error: unknown): boolean {

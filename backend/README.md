@@ -87,6 +87,9 @@ schema push for tracked application changes.
 `POST /auth/login` returns a token for valid credentials. Send it as a bearer
 token to `GET /auth/me`. Passwords are stored as bcrypt hashes. The `JWT_SECRET`
 must be a private random value; the example value is only a placeholder.
+Passwords must be 8–15 printable ASCII characters; letters, numbers, and
+punctuation are accepted, while spaces, emoji, and other Unicode characters
+are rejected.
 
 ## Stop and troubleshoot
 
