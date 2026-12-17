@@ -81,6 +81,22 @@ The initial domain migration creates users, services, and appointments.
 Migrations are explicit and do not run automatically on API startup. Avoid
 schema push for tracked application changes.
 
+## Public salon APIs
+
+| Request | Response |
+| --- | --- |
+| `GET /api/v1/salon` | Salon details and weekly opening hours |
+| `GET /api/v1/services` | Active services from PostgreSQL |
+| `GET /api/v1/availability?date=2026-12-21` | Available start times and the services that fit each one |
+
+Pass a date as `YYYY-MM-DD` in the salon timezone (`Asia/Kolkata`). Add
+`time=11:00` to check one local start time, `serviceId=<uuid>` to check one
+service, or both. Starts are offered every 15 minutes. Each slot includes
+the local time and a UTC start timestamp. Each offered service includes its
+UTC end timestamp. Closed days and days without matching availability return
+an empty `slots` array. Add active rows to the services table to populate the
+catalogue and availability.
+
 ## Authentication
 
 `POST /auth/register` creates a customer account and returns a 15-minute JWT.

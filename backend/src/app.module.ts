@@ -6,6 +6,8 @@ import { environmentFile, validateEnvironment } from './config/environment';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { AuthModule } from './auth/auth.module';
+import { SalonModule } from './salon/salon.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { AuthModule } from './auth/auth.module';
     }),
     DatabaseModule,
     AuthModule,
+    SalonModule,
+    AppointmentsModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],
