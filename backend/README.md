@@ -97,6 +97,17 @@ UTC end timestamp. Closed days and days without matching availability return
 an empty `slots` array. Add active rows to the services table to populate the
 catalogue and availability.
 
+## Booking and appointment history
+
+Send `Authorization: Bearer <token>` to both endpoints.
+
+- `POST /api/v1/appointments` confirms a booking. Send the service's UUID as
+  `serviceId` and the slot's ISO timestamp as `startsAt`. The server calculates
+  the end time and price and returns `409 Conflict` if the slot has been taken.
+- `GET /api/v1/appointments?page=1&limit=10` lists the signed-in customer's
+  appointments by start time, newest first. It returns `appointments`, `page`,
+  `limit`, and `hasNextPage`. The default page size is 10 and the maximum is 50.
+
 ## Authentication
 
 `POST /auth/register` creates a customer account and returns a 15-minute JWT.
